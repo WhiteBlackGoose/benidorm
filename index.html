@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Benidorm flyover</title>
+<meta name="description" content="Fly, walk, drive or paraglide between the towers of the real Benidorm in your browser: surveyed terrain, 7,500 buildings and 420,000 trees.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<style>#intro{justify-content:flex-start}#intro h1{margin-top:auto}#go{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#modes{display:flex;flex-wrap:wrap;gap:6px}#modes button[aria-pressed=true]{background:var(--ice);color:#1a2a2e;text-shadow:none}#help{margin:2px 0 0;font-size:14px}#opt{flex-wrap:wrap}#go button{pointer-events:auto;background:var(--shade);padding:0 12px;font-size:14px}
+#hints{position:absolute;right:16px;bottom:74px;margin:0;padding:10px 14px;display:grid;grid-template-columns:auto auto;gap:4px 10px;font-size:14px;line-height:1.35;background:var(--shade);border-radius:8px}#hints dt{text-align:right}#hints dd{margin:0}#hints kbd{display:inline-block;min-width:12px;padding:0 6px;margin-left:3px;border-radius:4px;background:rgba(255,255,255,.88);color:#1a2a2e;font:600 12px/18px system-ui,sans-serif;text-align:center;text-shadow:none}#help{display:none}.touch #hints{display:none}.touch #help{display:block}
+@media(max-height:830px){body:not(.touch) #vario{width:150px;top:146px}body:not(.touch) #map{width:120px;height:120px}#hints{font-size:12px;gap:2px 8px;padding:8px 10px}}
+#vario{position:absolute;right:16px;top:190px;width:208px;height:auto;filter:drop-shadow(0 3px 8px rgba(0,0,0,.4))}#vario[hidden]{display:none}
+#menu,#stick,#pads,#thumbs{display:none}
+.touch #vario{width:138px;top:calc(116px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}.touch.open #vario{display:none}
+.touch{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.touch #keys{display:none}.touch #thumbs{display:block}
+.touch #menu{display:block;position:absolute;pointer-events:auto;top:calc(12px + env(safe-area-inset-top));right:calc(118px + env(safe-area-inset-right));background:var(--shade);padding:0 16px;font-size:15px;z-index:3}
+.touch #map{width:96px;height:96px;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right))}
+.touch #read{left:calc(14px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));font-size:12px}.touch #read b{font-size:22px}.touch #pos{display:none}.touch #read{max-width:calc(100vw - 225px)}
+.touch #stick{display:block;position:absolute;pointer-events:auto;touch-action:none;left:calc(22px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;background:rgba(28,36,40,.34);border:2px solid rgba(255,255,255,.4)}
+.touch #stick i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;background:rgba(213,230,232,.85)}
+.touch #pads{display:flex;flex-direction:column;gap:10px;position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+.touch #pads button{pointer-events:auto;touch-action:none;width:84px;min-height:54px;border-radius:14px;background:var(--shade);font-size:14px;padding:0}.touch #pads button:active,.touch #pads .on{background:var(--ice);color:#1a2a2e;text-shadow:none}
+.touch #wx{display:none;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));bottom:auto;top:calc(116px + env(safe-area-inset-top));max-height:calc(100dvh - 130px);overflow:auto;padding:12px;border-radius:10px;background:rgba(24,31,35,.92);z-index:2;pointer-events:auto}
+.touch.open #wx{display:flex;flex-direction:column;gap:10px}.touch #opt{position:static;order:-1}.touch #go{margin:0}.touch.open #stick,.touch.open #pads{display:none}
+@media(max-height:480px){.touch #vario{right:calc(118px + env(safe-area-inset-right));top:66px;width:150px}.touch #wx{top:66px;right:130px;max-height:calc(100dvh - 76px)}.touch #intro{width:min(560px,100%);padding:18px 24px;gap:10px}}
+#load{width:min(340px,100%)}#bar{appearance:none;display:block;width:100%;height:8px;border:0;border-radius:4px;overflow:hidden;background:rgba(255,255,255,.25)}#bar::-webkit-progress-bar{background:rgba(255,255,255,.25)}#bar::-webkit-progress-value{background:var(--ice)}#bar::-moz-progress-bar{background:var(--ice)}#load p{margin:6px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D view of Benidorm"></canvas>
+<div id="hud" hidden>
+  <div id="read"><b id="alt"></b><span id="agl"></span><span id="spd"></span><span id="hdg"></span><span id="pos"></span><span id="net"></span></div>
+  <canvas id="map" width="320" height="320" aria-label="Map of the surroundings"></canvas>
+  <canvas id="vario" width="400" height="520" role="img" aria-label="Flight instrument: climb and sink, altitude, speed, bank" hidden></canvas>
+  <dl id="hints" aria-label="Keys"></dl>
+  <div id="wx"><div id="go" role="group" aria-label="Go to"></div><div id="wxb" role="group" aria-label="Weather"></div><div id="opt"><div id="modes" role="group" aria-label="Way of moving"></div><button id="gfx">Graphics: Max</button></div><p id="wxt"></p><p id="help"></p></div>
+  <p id="msg" role="status"></p>
+  <button id="menu" aria-expanded="false" aria-controls="wx">Menu</button>
+  <div id="stick" aria-label="Movement stick"><i></i></div><div id="pads"></div>
+</div>
+<section id="intro">
+  <h1>Benidorm</h1>
+  <p>Paraglide, drive, walk or fly between the towers of the real Benidorm: surveyed terrain, 7,500 buildings with their true outlines and storeys, trees where they really stand. Sharpest within 5 km of the old town.</p>
+  <div id="load"><progress id="bar" max="1" value="0" aria-label="Download"></progress><p id="dl" aria-live="off">Working out the download size</p></div>
+  <button id="start" disabled>Loading…</button>
+  <p id="thumbs">Left stick moves, drag to look. Menu has places, weather and ways to move: fly, walk, drive or paraglide. More of the city downloads as you move, so Wi-Fi is best.</p>
+  <dl id="keys">
+    <dt>P</dt><dd>motor paraglider</dd><dt>V</dt><dd>drive a car</dd><dt>F</dt><dd>walk, or free flight</dd><dt>W A S D</dt><dd>move and steer</dd><dt>Mouse or drag</dt><dd>look</dd>
+    <dt>1 to 4</dt><dd>weather</dd><dt>G</dt><dd>graphics quality</dd><dt>M</dt><dd>sound</dd>
+  </dl>
+  <small>Terrain, surface model and aerial photos (summer 2024): © Institut Cartogràfic Valencià, Generalitat (CC BY 4.0), modified. Building outlines and storeys: Dirección General del Catastro. Streets, water and land use: © OpenStreetMap contributors (ODbL). Surroundings: © Instituto Geográfico Nacional (CC BY 4.0), and Copernicus Sentinel-2 data 2025. Material scans: Poly Haven (CC0). Facades, balconies and tree shapes are generated.</small>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>
