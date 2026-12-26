@@ -239,7 +239,7 @@ function atlas(T){
     p.fillStyle='#a5d8ff';p.font='18px sans-serif';p.fillText(x<500?'×1000':'km/h',x,453)
   }
   p.fillStyle='#e2f6ff';p.font='bold 68px sans-serif';p.fillText('D',512,336)
-  p.font='28px sans-serif';p.fillText('Würzburg',512,393)
+  p.font='28px sans-serif';p.fillText('Benidorm',512,393)
   p.fillStyle='#4cf8cc';p.fillRect(378,432,268,4)
   // A low-luminance navigation display in the bottom half of the same atlas.
   p.save();p.beginPath();p.rect(0,512,1024,512);p.clip()
@@ -259,398 +259,11 @@ function atlas(T){
   stroke('#51d5ed',17,[[528,1024],[518,854],[604,638],[763,683],[889,517]])
   stroke('white',21,[[475,897],[515,805],[564,895],[517,876],[475,897]])
   p.fillStyle='#0c1521';p.fillRect(3,513,425,103);p.fillRect(913,513,111,511)
-  p.fillStyle='#e8f1ff';p.font='bold 54px sans-serif';p.fillText('Würzburg',206,589)
+  p.fillStyle='#e8f1ff';p.font='bold 54px sans-serif';p.fillText('Benidorm',206,589)
   p.font='43px sans-serif';p.fillText('N',968,594)
   for(const y of [713,821,927]){p.beginPath();p.arc(968,y,23,0,TAU);p.strokeStyle='#7fa3af';p.lineWidth=6;p.stroke()}
   p.restore()
   const t=new T.CanvasTexture(c);t.anisotropy=4;return t
-}
-
-const axle=1.35, wheelY=.326, arch=.374, endZ=1.95
-const belt=z=>.881+.042*z-.105*pow(max(0,-z-.96),2)
-const roofY=z=>1.398-.047*(z-.58)**2
-const cabinX=(z,v)=>.835-.155*v+.031*sin(PI*v)-.043*v*(z-.55)**2
-const windowZ=(s,v)=>s<0?lerp(-1.045,-.212,v)-.038*sin(PI*v):lerp(1.86,1.386,v)+.044*sin(PI*v)
-const sidePoint=(s,z,v,offset=0)=>[s*(cabinX(z,v)+offset),lerp(belt(z),roofY(z),v),z]
-function wind(s,x,v){
-  const z=windowZ(s,v),q=1-x*x
-  return [x*cabinX(z,v),lerp(belt(z),roofY(z),v)+q*lerp(.028,.057,v),
-    z+s*q*((s<0 ? .126:.075)+.026*sin(PI*v))]
-}
-function width(z,y){
-  const d=belt(z)-y
-  const sill=.058*(1-smooth((y-.155)/.19))
-  const flute=.028*Math.exp(-((y-.406+.033*z)**2)/.018)
-  const flare=.025*(1-smooth((abs(abs(z)-axle)-.26)/.29))
-  return .835+(.061+flare-sill-flute+.014*Math.exp(-((d-.102)**2)/.0017)-.006*Math.exp(-((d-.161)**2)/.002))*sqrt(max(0,1-Math.exp(-max(0,d)*34)))
-}
-function face(s,t,v,lift=0){
-  const z=s*endZ,b=belt(z),y=lerp(.165,b,v),q=sqrt(max(0,1-t**4))
-  const aperture=s>0 ? .048*(1-smooth((abs(t)-.30)/.17))*smooth((v-.359)/.087)*(1-smooth((v-.578)/.095)):0
-  const shoulder=s>0 ? .029*Math.exp(-((v-.342)**2)/.0038)-.01*Math.exp(-((v-.24)**2)/.003):0
-  const depth=(s<0 ? .271:.265)+.037*sin(v*PI)-.037*(1-smooth(v/.17))-.047*smooth((v-.81)/.19)-aperture+shoulder
-  return [width(z,y)*t,y+.028*(1-t*t)*v**4,s*(endZ+q*depth+lift)]
-}
-function deck(s,x,t){
-  const a=face(s,x,1),b=wind(s,x,0),p=mix(a,b,t)
-  p[1]+=sin(PI*t)*(s<0 ? .035:.009)*(1-x*x)
-  if(s<0)p[1]+=.018*Math.exp(-((abs(x)-.73+.09*t)**2)/.008)*sin(PI*t)
-  return p
-}
-function roof(x,t){
-  const p=mix(wind(-1,x,1),wind(1,x,1),t)
-  const z=lerp(windowZ(-1,1),windowZ(1,1),t)
-  p[0]=x*cabinX(z,1);p[1]=roofY(z)+.057*(1-x*x)
-  return p
-}
-function shell(b){
-  const seam=(pts,r=.0033)=>b.tube(seal,pts,r,4)
-  for(const s of sides){
-    const skin=(y,z,out=0)=>[s*(width(z,y)+out),y,z]
-    const profile=(z,y0,t)=>{
-      const h=belt(z)-y0
-      return skin(y0+h*(1-(1-t)**1.62),z)
-    }
-    for(const [left,right] of [[-endZ,-axle-arch],[-axle+arch,axle-arch],[axle+arch,endZ]])
-      b.grid(paint,Math.ceil((right-left)*7),13,(u,v)=>profile(lerp(left,right,u),.165,v))
-    for(const zc of [-axle,axle]){
-      const arc=(a,r)=>[wheelY+r*sin(a),zc-r*cos(a)]
-      b.grid(paint,24,11,(u,v)=>{const [y,z]=arc(PI*u,arch);return profile(z,y,v)})
-      // The boundary returns into a black inner wheel house, leaving the opening clear.
-      const edge=[[.165,zc-arch],...range(24,u=>arc(PI*u,arch)),[.165,zc+arch]]
-      b.grid(seal,26,1,(u,v,i)=>{const [y,z]=edge[i];return [s*lerp(width(z,y),.51,v),y,z]})
-      b.grid(seal,26,1,(u,v,i)=>[s*.515,lerp(.165,edge[i][0],v),edge[i][1]])
-      b.grid(paint,26,2,(u,v,i)=>{
-        const [y,z]=i===0||i===26?[.165,zc+(i===0?-1:1)*(arch+v*.039)]:arc((i-1)*PI/24,arch+v*.039)
-        return skin(y,z,.002+.009*sin(PI*v))
-      })
-      b.grid(black,26,1,(u,v,i)=>{const [y,z]=edge[i];return skin(y,z,.002-v*.015)})
-    }
-    b.box(trim,[s*.85,.187,0],[.083,.095,1.98],.024)
-    b.tube(paint,[[s*.871,.215,-.973],[s*.89,.224,-.83],[s*.89,.224,.80],[s*.871,.215,.973]],.022,7)
-    for(const z of [-.92,.166,1.19]){
-      const at=t=>z+(z>1?-.243*(1-t)**2:z<0 ? .043*(1-t):-.034*t)
-      b.grid(seal,22,1,(u,v)=>{
-        const t=1-(1-u)**1.62,w=at(t)+.0063*(v-.5)
-        return skin(lerp(z>1 ? .342:.21,belt(w),t),w,.006)
-      })
-    }
-    if(s>0){
-      seam(range(24,u=>{
-        const a=u*TAU
-        return skin(.805+.064*sin(a),1.473+.08*cos(a),.006)
-      }),.0028)
-    }
-    for(const z of [-.015,1.01]){
-      const y=belt(z)-.107,w=width(z,y)
-      b.ball(trim,[s*w,y,z],[.009,.029,.099],9,5)
-      b.tube(paint,range(8,t=>[s*(w+.006+.028*sin(PI*t)**.54),y+.004*t,z+.108*(2*t-1)]),.018,8)
-      b.tube(chrome,range(6,t=>[s*(w+.024+.027*sin(PI*t)**.54),y+.003,z+.094*(2*t-1)]),.004,5)
-    }
-    // Side daylight opening, including the quarter light and blacked-out B pillar.
-    const A=v=>windowZ(-1,v)+.062+.057*(1-v)**6
-    const D=v=>windowZ(1,v)-.138-.084*v-.10*v**6
-    const fields=[v=>windowZ(-1,v),A,v=>.107+.063*v,v=>.237+.065*v,v=>1.13-.079*v,v=>1.18-.079*v,D,v=>windowZ(1,v)]
-    for(let i=0;i<7;i++){
-      const mat=[paint,glass,trim,glass,trim,glass,paint][i]
-      const f=(u,v)=>sidePoint(s,lerp(fields[i](v),fields[i+1](v),u),v)
-      if(mat===glass){
-        b.grid(glass,7,6,(u,v)=>f(u,.04+.85*v))
-        b.grid(trim,6,1,(u,v)=>f(u,v*.04))
-        b.grid(trim,6,1,(u,v)=>f(u,.89+.04*v))
-        b.grid(paint,7,1,(u,v)=>f(u,.93+.07*v))
-      }else b.grid(mat,3,7,f)
-    }
-    const line=(v,u)=>sidePoint(s,lerp(A(v),D(v),u),v,.002)
-    const outline=[...range(7,t=>line(.035,t)),...range(9,t=>line(.035+.87*t,1)),
-      ...range(9,t=>line(.905,1-t)),...range(9,t=>line(.905-.87*t,0))]
-    b.tube(black,outline,.014,5);b.tube(chrome,outline.map(p=>add(p,[s*.013,0,0])),.005,4)
-    for(const z of [A,D])b.tube(interior,range(8,v=>sidePoint(s,z(v)-.018,v,-.025)),.043,6)
-    // Mirror stalk, housing, inset glass and repeater.
-    b.rod(trim,[s*.817,.889,-.811],[s*.904,.955,-.755],.034)
-    b.ball(trim,[s*.951,.969,-.741],[.12,.073,.091],14,8)
-    b.ball(paint,[s*.95,.988,-.767],[.121,.063,.089],12,7)
-    b.grid(visor,14,4,(u,v)=>{
-      const x=cos(TAU*u)*(v||.0001),y=sin(TAU*u)*(v||.0001)
-      return [s*(.956+.104*x),.971+.055*y,-.643-.023*v*v+.005*x]
-    },true)
-    b.tube(drl,range(7,u=>[s*(.975+.089*u),.965,-.755-.086*sqrt(1-.94*u*u)]),.004)
-    b.tube(trim,range(12,t=>add(roof(.89*s,t),[0,.01,0])),.018,5)
-    b.tube(steel,range(12,t=>add(roof(.89*s,t),[0,.018+.022*sin(PI*t)**.5,0])),.014,6)
-    // Glass ends meet the side sheet metal exactly. A ceramic border hides the bond.
-    for(const k of sides){
-      const edge=v=>wind(s,k*.939,v)
-      b.grid(paint,2,9,(u,v)=>wind(s,k*(.939+u*.061),v))
-      b.grid(trim,1,9,(u,v)=>wind(s,k*(.903+u*.036),v))
-      seam(range(9,edge),.005)
-    }
-    for(const [a,d,m] of [[0,.054,trim],[.054,.924,glass],[.924,.974,trim],[.974,1,paint]])
-      b.grid(m,16,m===glass?7:1,(u,v)=>wind(s,.903*(2*u-1),lerp(a,d,v)))
-    b.grid(paint,26,s<0?9:2,(u,v)=>deck(s,u*2-1,v))
-    seam(range(26,t=>deck(s,t*2-1,0)))
-    if(s<0)for(const k of sides)seam(range(10,t=>deck(s,k*(.876-.035*t),t)))
-    b.grid(paint,34,19,(u,v)=>face(s,sin(PI*(u-.5)),1-(1-v)**1.55))
-    fascia(b,s)
-  }
-  b.grid(paint,16,10,(u,v)=>roof(u*2-1,v))
-  b.grid(paint,18,4,(u,v)=>{
-    const x=u*2-1,p=roof(x,1)
-    return add(p,[x*.037*v,-.014*v+.014*sin(PI*v),v*(.167-.042*x*x)])
-  })
-  b.tube(trim,range(22,t=>add(roof(t*2-1,1),[.037*(2*t-1),-.022,.152-.042*(2*t-1)**2])),.02)
-  b.tube(led,range(10,t=>add(roof(t-.5,1),[.037*(t-.5),-.02,.169-.042*(t-.5)**2])),.011)
-  b.grid(paint,10,5,(u,v)=>{
-    const r=(1-.999*v)**.43
-    return [.033*cos(TAU*u)*r,1.447+.066*v,1.057+.122*r*sin(TAU*u)+.067*v]
-  },true)
-  b.rod(trim,[.066,1.009,1.916],[.066,1.009,1.972],.023,10)
-  b.rod(trim,[.066,1.009,1.966],[-.326,1.044,1.909],.013)
-  b.tube(black,range(10,u=>add(wind(1,-.82+.77*u,.16),[0,.002,.013])),.011)
-  for(const s of sides){
-    b.tube(trim,range(7,u=>add(wind(-1,s*.84*u,.065+.019*s*u),[0,.01,-.007])),.009,5)
-    b.rod(trim,wind(-1,s*.85,.033),wind(-1,s*.46,.088),.009,6)
-  }
-  b.box(seal,[0,.212,0],[1.14,.122,4.22],.04)
-  b.box(seal,[0,.229,0],[1.7,.117,1.936])
-}
-
-function fascia(b,s){
-  const rear=s>0
-  // Use normalized face coordinates so lights and bumper inserts wrap around the corners.
-  const patch=(m,a,d,lo,hi,o,n=14,l=2)=>{
-    const at=(f,t)=>typeof f==='function'?f(t):f
-    b.grid(m,n,l,(u,v)=>{const t=lerp(a,d,u);return face(s,t,lerp(at(lo,t),at(hi,t),v),o)})
-  }
-  const line=(m,a,d,h,r,o=.009,n=Math.ceil(abs(a-d)*11)+4)=>{
-    const at=t=>typeof h==='function'?h(t):h
-    b.grid(m,n,m===seal?1:2,(u,v)=>{
-      const t=lerp(a,d,u)
-      return face(s,t,at(t)+r*(2*v-1)/(belt(endZ*s)-.165),o+r*.55*sin(v*PI))
-    })
-  }
-  patch(trim,-.986,.986,0,t=>.105+.116*t*t,.009,36)
-  line(steel,-.91,.91,t=>.062+.087*t*t,.009,.019)
-  if(rear){
-    line(seal,-.968,.968,t=>.326+.055*t*t,.0025)
-    line(seal,-.743,.743,t=>.385+.032*t*t,.003)
-    patch(trim,-.7,.7,.757,.808,.01)
-    line(red,-.72,.72,.783,.011,.014)
-    for(const k of sides){
-      b.tube(seal,range(12,t=>face(s,k*(.73+.037*sin(PI*t)),.406+.594*t,.006)),.0035,4)
-      patch(red,k*.685,k*.91,.184,.22,.022)
-      const lo=t=>.736-.144*smooth((abs(t)-.49)/.29)+.095*smooth((abs(t)-.91)/.09)
-      const hi=t=>.809+.083*abs(t)
-      patch(black,k*.324,k*.998,t=>lo(t)-.012,t=>hi(t)+.013,.009)
-      patch(red,k*.332,k*.999,lo,hi,.014)
-      line(led,k*.346,k*.996,t=>hi(t)-.026,.009,.022)
-      line(led,k*.56,k*.971,t=>lo(t)+.037,.008,.023)
-      patch(chrome,k*.43,k*.704,t=>lo(t)+.054,t=>lo(t)+.075,.021)
-      for(let j=0;j<5;j++){
-        const a=.748+j*.04
-        patch(led,k*a,k*(a+.018),t=>lo(t)+.074,t=>hi(t)-.071,.021,2,1)
-      }
-      for(const [material,r,o] of [[black,.082,.009],[red,.074,.015],[led,.008,.022]]){
-        b.grid(material,8,5,(u,v)=>{
-          const z=endZ+.058-.332*u,y=.794+.022*u+(1-.94*u)*((2*v-1)*r+(material===led ? .049:0))
-          return [k*(width(min(endZ,z),y)+o-.009*max(0,(z-endZ)/.058)**2),y,z]
-        })
-      }
-      // Return the lamp around the shoulder rather than ending on the rear plane.
-      for(const [m,low,high,x] of [[black,.668,.906,.009],[red,.684,.89,.014],[led,.853,.877,.02]]){
-        b.grid(m,5,4,(u,v)=>{
-          const a=face(1,k*.982,lerp(low,high,v),x)
-          const y=.794+(m===led ? .049:(v-.5)*(m===red ? .148:.164))
-          const h=lerp(a[1],y,u),z=lerp(a[2],endZ+.026,u)
-          return [k*lerp(abs(a[0]),width(endZ,y)+x,u)+k*.006*sin(PI*u),h,z]
-        })
-      }
-      b.box(steel,[k*.613,.232,2.184],[.213,.074,.09],.033)
-      b.box(black,[k*.613,.234,2.199],[.192,.057,.083],.026)
-    }
-    line(steel,-.312,.312,.668,.007,.012)
-    for(const t of [-.846,-.48,.48,.846]){
-      const p=face(s,t,.27,.005)
-      b.ball(trim,p,[.012,.012,.006],8,5)
-      b.ball(paint,add(p,[0,0,.003]),[.009,.009,.006],8,4)
-    }
-  }else{
-    patch(black,-.622,.622,t=>.098+.058*abs(t),t=>.671-.85*t*t,.016,24,5)
-    for(let j=0;j<6;j++){
-      const v=.17+.081*j,w=min(.589,sqrt((.661-v)/.85))
-      line(j===5?steel:trim,-w,w,v,.008,.025,9)
-    }
-    for(const k of sides){
-      patch(black,k*.682,k*.928,t=>.19+.23*(abs(t)-.68),t=>.438+.36*(abs(t)-.68),.018)
-      for(let j=0;j<3;j++)line(trim,k*.705,k*.91,t=>.24+.07*j+.28*(abs(t)-.68),.008,.026,4)
-      const lo=t=>.613+.084*smooth((abs(t)-.46)/.33)
-      const hi=t=>.742+.183*smooth((abs(t)-.36)/.49)
-      patch(trim,k*.337,k*.999,lo,hi,.012)
-      line(drl,k*.359,k*.994,t=>hi(t)-.026,.009,.022)
-      for(const q of [.548,.688,.821]){
-        const mid=t=>(lo(t)+hi(t))*.5-.011
-        patch(steel,k*(q-.058),k*(q+.058),t=>mid(t)-.052,t=>mid(t)+.051,.023,4,2)
-        patch(visor,k*(q-.05),k*(q+.05),t=>mid(t)-.043,t=>mid(t)+.047,.027,4,2)
-        line(drl,k*(q-.031),k*(q+.03),mid,.009,.032,3)
-      }
-      line(chrome,k*.376,k*.938,t=>lo(t)+.017,.006,.031)
-      b.grid(trim,8,4,(u,v)=>{
-        const z=-endZ-.067+.337*u,y=.588+.044*u+.057*(v*2-1)*(1-.97*u)
-        return [k*(width(max(-endZ,z),y)+.008-.012*max(0,(-endZ-z)/.067)**2),y,z]
-      })
-      for(const [m,low,high,x] of [[trim,.69,.928,.009],[drl,.881,.915,.015]]){
-        b.grid(m,5,3,(u,v)=>{
-          const a=face(-1,k*.979,lerp(low,high,v),x+.006)
-          const y=m===drl ? .624+.009*v:.588+.057*(v*2-1)
-          return [k*(lerp(abs(a[0]),width(-endZ,y)+x,u)+.006*sin(PI*u)),lerp(a[1],y,u),lerp(a[2],-endZ-.03,u)]
-        })
-      }
-      b.tube(drl,range(7,u=>{
-        const z=-endZ-.059+.29*u,y=.628+.008*u
-        return [k*(width(max(-endZ,z),y)+.014-.009*max(0,(-endZ-z)/.059)**2),y,z]
-      }),.0045,5)
-    }
-    patch(trim,-.35,.35,.683,.75,.014)
-  }
-  const y=rear ? .579:.426,z=rear?2.222:2.294
-  b.box(trim,[0,y,s*(z-.024)],[.548,.132,.045],.012)
-  b.grid(plate,1,1,(u,v)=>[s*(u-.5)*.52,y+(v-.5)*.11,s*z],false,(u,v)=>[u,.7925+.207*v])
-}
-
-function makeWheel(ctx,s){
-  const b=new Batch(ctx)
-  // Axle direction is local X. Each profile is [outboard offset, radius].
-  const lathe=(m,profile,n=28)=>b.grid(m,n,profile.length-1,(u,v,i,j)=>{
-    const [x,r]=profile[j];return [s*x,r*cos(TAU*u),r*sin(TAU*u)]
-  },true,(u,v)=>[v,u])
-  lathe(tyre,[[-.105,.317],[-.093,.326],[0,.329],[.093,.326],[.105,.317]])
-  for(const k of sides){
-    lathe(rubber,[[.105*k,.317],[.113*k,.3],[.116*k,.276],[.111*k,.248],[.107*k,.228]])
-    if(k>0)lathe(black,[[.112*k,.299],[.115*k,.302],[.113*k,.306]])
-  }
-  lathe(trim,[[-.11,.232],[-.11,.20],[.085,.2],[.106,.215],[.11,.234]])
-  lathe(chrome,[[.105,.205],[.115,.212],[.115,.226],[.108,.231]])
-  lathe(rgb(.089,.094,.1,3,.43),[[.039,.176],[.067,.176],[.067,.085]],20)
-  lathe(trim,[[.066,.099],[.076,.086],[.076,.02]],14)
-  lathe(chrome,[[.074,.067],[.119,.053],[.124,.043],[.125,.001]],18)
-  lathe(trim,[[.125,.034],[.127,.03],[.127,.001]],18)
-  for(let i=0;i<5;i++){
-    const a=TAU*i/5
-    const polar=(x,r,angle)=>[s*x,r*cos(angle),r*sin(angle)]
-    for(const k of sides){
-      const shape=(u,v,x)=>{
-        const t=a+.1*u+k*(.123+.106*u)+(.215-.156*u)*(v-.5)*2
-        return polar(x-.007*sin(PI*u),.054+.164*u,t)
-      }
-      b.grid(chrome,2,1,(u,v)=>shape(u,v,.114))
-      for(const v of [0,1])b.grid(steel,2,1,(u,w)=>shape(u,v,.114-.038*w))
-    }
-    b.rod(black,polar(.121,.042,a),polar(.126,.042,a),.008,5)
-    for(let j=0;j<4;j++){
-      const t=a+j*TAU/20
-      b.grid(black,1,1,(u,v)=>polar(.0676,.144+.009*v,t+.05*u))
-    }
-  }
-  const hub=new ctx.T.Group()
-  const cal=new Batch(ctx)
-  cal.box(red,[s*.042,.018,.153],[.075,.142,.066],.014)
-  cal.mesh(hub)
-  return [hub,b.mesh(hub)]
-}
-function cabin(ctx,b,parent){
-  b.box(interior,[0,.323,.32],[1.59,.138,3.38],.038)
-  b.box(interior,[0,.693,1.548],[1.575,.27,.87],.065)
-  b.box(interior,[0,.864,1.465],[1.64,.073,.995],.025)
-  for(const s of sides){
-    b.box(interior,[s*.805,.59,.36],[.086,.48,2.77],.036)
-    b.box(hide,[s*.758,.635,.048],[.109,.064,1.47],.025)
-    b.box(interior,[s*.804,.831,.226],[.089,.046,2.55],.022)
-    b.tube(steel,[[s*.742,.776,-.616],[s*.736,.754,-.534],[s*.742,.754,-.421]],.011)
-    for(let j=0;j<2;j++){
-      const z=j ? .961:.036,x=.371*s
-      b.box(hide,[x,.445,z-.147],[.524,.13,.514],.058)
-      b.box(hide,[x,.724,z+.131],[.465,.543,.172],.079,[X,[0,.978,.208],[0,-.208,.978]])
-      for(const k of sides){
-        b.ball(interior,[x+k*.185,.752,z+.063],[.071,.232,.111],8,5)
-        b.rod(chrome,[x+.062*k,.964,z+.17],[x+.062*k,1.052,z+.18],.009,6)
-      }
-      b.box(interior,[x,1.111,z+.181],[.263,.187,.153],.065)
-    }
-  }
-  // Instrument binnacle and dash pad. The console faces slope back under the glass.
-  b.grid(interior,16,5,(u,v)=>{
-    const x=u*2-1,p=wind(-1,x,.014)
-    return mix(add(p,[0,-.006,.008]),[.803*x,.835,-.786],v)
-  })
-  b.grid(interior,16,3,(u,v)=>{
-    const x=u*2-1
-    return add(wind(-1,x,.934+.066*v),[0,-.012,.011])
-  })
-  b.tube(trim,range(16,u=>add(wind(-1,u*2-1,.933),[0,-.011,.012])),.008,5)
-  b.box(interior,[0,.567,-.968],[1.613,.501,.45],.081)
-  b.box(interior,[0,.775,-.914],[1.647,.163,.526],.065)
-  b.tube(trim,range(20,u=>[1.54*(u-.5),.786,-.656-.068*(2*u-1)**2]),.017)
-  b.tube(steel,range(20,u=>[1.54*(u-.5),.777,-.638-.068*(2*u-1)**2]),.005)
-  b.box(black,[-.373,.86,-.799],[.537,.18,.313],.078)
-  b.box(interior,[-.373,.938,-.747],[.522,.052,.252],.024)
-  b.box(trim,[-.373,.864,-.646],[.466,.16,.049],.019)
-  b.grid(screen,1,1,(u,v)=>[-.373+.432*(u-.5),.802+.124*v,-.612-.008*v],false,(u,v)=>[u,.5015+.284*v])
-  for(const x of [-.694,.005,.632]){
-    const w=x===.005 ? .26:.128, z=-.639-.04*abs(x)
-    b.box(black,[x,.73,z],[w,.07,.046],.013)
-    for(let i=0;i<4;i++)b.box(trim,[x,.709+.014*i,z+.023],[w-.008,.005,.008])
-    b.box(steel,[x,.739,z+.026],[.038,.009,.009])
-  }
-  for(let i=0;i<6;i++)b.box(black,[-.065+i*.036,.773,-.635],[.03,.014,.009])
-  b.box(red,[.007,.773,-.63],[.02,.011,.003])
-  b.box(trim,[.025,.852,-.674],[.255,.155,.069],.021)
-  b.grid(nav,1,1,(u,v)=>[.025+.233*(u-.5),.791+v*.122,-.636],false,(u,v)=>[u,.004+.492*v])
-  b.box(interior,[0,.492,-.218],[.244,.238,.87],.056)
-  for(const x of [-.093,.093])b.rod(steel,[x,.634,-.645],[x,.634,-.59],.028)
-  b.rod(black,[0,.592,-.35],[0,.697,-.333],.021)
-  b.ball(hide,[0,.705,-.333],[.041,.039,.043])
-  b.rod(trim,[0,1.368,-.393],[0,1.276,-.338],.016)
-  b.box(trim,[0,1.268,-.343],[.237,.072,.036],.017)
-  b.grid(visor,6,2,(u,v)=>[(u-.5)*.216,1.268+(v-.5)*.056,-.319+.005*(.5-u)+.005*(v-.5)])
-  const column=[-.373,.81,-.466]
-  b.rod(interior,[-.373,.69,-.728],column,.062,14)
-  for(const s of sides)b.rod(trim,[-.373,.747,-.514],[-.373+.166*s,.774,-.49],.012)
-  const wheel=new Batch(ctx)
-  wheel.tube(interior,range(36,t=>[.179*sin(TAU*t),max(-.16,.179*cos(TAU*t)),0]),.0195,8)
-  wheel.tube(black,range(36,t=>[.166*sin(TAU*t),max(-.148,.166*cos(TAU*t)),.012]),.003,4)
-  wheel.box(interior,O,[.187,.125,.076],.037)
-  wheel.ball(hide,[0,0,.026],[.075,.056,.022])
-  for(const s of sides){
-    wheel.box(trim,[s*.119,0,.001],[.092,.06,.037],.016)
-    wheel.tube(steel,[[s*.174,.003,0],[s*.152,-.024,.018],[s*.093,-.035,.021],[s*.06,-.061,.014],[s*.027,-.152,0]],.007)
-    for(let i=0;i<3;i++)wheel.box(black,[s*(.109+.016*i),0,.021],[.013,.028,.007],.002)
-    wheel.rod(interior,[s*.018,-.146,0],[s*.044,-.035,0],.021)
-  }
-  const mount=new ctx.T.Group();mount.position.fromArray(column);mount.rotation.x=-.31;parent.add(mount)
-  return wheel.mesh(mount)
-}
-
-function buildCar(ctx,root){
-  const b=new Batch(ctx)
-  shell(b)
-  const steering=cabin(ctx,b,root)
-  b.mesh(root)
-  const wheels=[]
-  for(const s of sides)for(const z of [-axle,axle]){
-    const [hub,spin]=makeWheel(ctx,s)
-    hub.position.set(.785*s,wheelY,z);root.add(hub)
-    wheels.push({hub,spin,front:z<0})
-  }
-  return state=>{
-    const {x,y,z,yaw=0,pitch=0,roll=0,brake=0,wheel=0,steer=0,firstPerson=false}=state
-    root.position.set(x,y,z);root.rotation.set(pitch,yaw,-roll,'YXZ')
-    ctx.mat.uniforms.roadSpeed.value=state.speed||0
-    ctx.mat.uniforms.lamps.value=brake;ctx.insideView.value=+firstPerson
-    steering.rotation.z=steer*12
-    for(const w of wheels){
-      if(w.front)w.hub.rotation.y=steer
-      w.spin.rotation.x=-wheel
-    }
-  }
 }
 
 // A receiver samples actual terrain height. Project the fragment back toward
@@ -782,10 +395,10 @@ function receiver(ctx,parent,mode,nx,nz){
 
 export class Vehicles {
   constructor({T,uniforms,kitGLSL,groundAt}){
-    this.eye={car:[-.373,1.171,.003],glider:[0,1.647,-.094],pivot}
+    this.eye={glider:[0,1.647,-.094],pivot}
     this.root=new T.Group()
-    const car=new T.Group(),glider=new T.Group()
-    this.root.add(car,glider)
+    const glider=new T.Group()
+    this.root.add(glider)
     this.texture=atlas(T)
     const shader=(vertexShader,fragment,own={},opts={})=>new T.ShaderMaterial({
       vertexShader,fragmentShader:kitGLSL+fragment,side:T.DoubleSide,
@@ -798,20 +411,13 @@ export class Vehicles {
       return {T,mat,shader:material,insideView}
     }
     const ctx={T,shader,uniforms,groundAt}
-    this.carBody=car;this.airframe=glider
-    this.updateCar=buildCar(context(),car)
+    this.airframe=glider
     this.updateGlider=buildGlider(context(),glider)
-    this.castCar=receiver(ctx,this.root,0,8,11)
     this.castPilot=receiver(ctx,this.root,1,6,6)
     this.castWing=receiver(ctx,this.root,2,11,6)
-    this.car(null);this.glider(null)
+    this.glider(null)
   }
   get object(){return this.root}
-  car(state){
-    this.carBody.visible=!!state
-    if(state)this.updateCar(state)
-    this.castCar(state)
-  }
   glider(state){
     this.airframe.visible=!!state
     if(state)this.updateGlider(state)
