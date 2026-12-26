@@ -9,7 +9,7 @@ def sizes(d):
     ix=json.load(open(d+'/index.json')); e=ix.get('ext','jpg'); k=lambda f:-(-os.path.getsize(f)//1000)
     for f in glob.glob(d+'/mat_*.jpg'): Image.open(f).convert('RGB').resize((512,512),Image.LANCZOS).save(f.replace('mat_','low_'),quality=88)   # phones
     ix['kb']={'h':[[k(f'{d}/h/{l}/{n}.bin') for n in v] for l,v in enumerate(ix['h'])],'o':[[k(f'{d}/o/{l}/{n}.{e}') for n in v] for l,v in enumerate(ix['o'])],
-      'b':{os.path.basename(f)[:-4]:k(f) for f in glob.glob(d+'/b/*.bin')},'f':{os.path.basename(f):k(f) for f in sorted(glob.glob(d+'/*.jpg'))+[d+'/cars.bin',d+'/lamps.bin',d+'/umbrellas.bin']}}
+      'b':{os.path.basename(f)[:-4]:k(f) for f in glob.glob(d+'/b/*.bin')},'f':{os.path.basename(f):k(f) for f in sorted(glob.glob(d+'/*.jpg'))+[d+'/cars.bin',d+'/lamps.bin',d+'/umbrellas.bin']+sorted(glob.glob(d+'/cars/*.*'))}}
     json.dump(ix,open(d+'/index.json','w'),separators=(',',':'))
 if sys.argv[1]=='sizes': sizes(sys.argv[2]); sys.exit()      # python -I pack.py sizes DATA
 src,out=sys.argv[1:3]; ix=json.load(open(src+'/index.json'))

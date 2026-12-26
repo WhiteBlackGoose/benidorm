@@ -8,8 +8,8 @@ def sub(s,*L):
 s=rd('shaders.js'); wr('base.js',sub(s,("import {rockShadowGLSL} from './rocks.js';","const rockShadowGLSL='';")))
 wr('shaders.js',sub(rd('benidorm/shaders.js'),("'../shaders.js'","'./base.js'")))
 wr('main.js',sub(rd('benidorm/main.js'),("'../lib/three.module.min.js'","'./three.module.min.js'")))
-for n in('tiles.js','trees.js','modes.js','vehicles.js','device.js','net.js'): shutil.copy(f'{web}/benidorm/{n}',out)
+for n in('tiles.js','trees.js','modes.js','vehicles.js','cars.js','carlook.js','device.js','net.js'): shutil.copy(f'{web}/benidorm/{n}',out)
 shutil.copy(f'{web}/lib/three.module.min.js',out); shutil.copy(f'{web}/style.css',out)
 h=re.sub(r'\n  <a class="other".*?</a>','',sub(rd('benidorm/index.html'),('../style.css','style.css')))
-D='Fly, walk, drive or paraglide between the towers of the real Benidorm in your browser: surveyed terrain, 7,500 buildings and 420,000 trees.'
+D='Paraglide, drive, crash, walk or fly between the towers of the real Benidorm in your browser: surveyed terrain, 7,500 buildings and 420,000 trees.'
 h=h.replace('<title>Benidorm flyover</title>',f'<title>Benidorm flyover</title>\n<meta name="description" content="{D}">'); wr('index.html',h); print(sorted(os.listdir(out)))

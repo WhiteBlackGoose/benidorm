@@ -6,6 +6,7 @@ import {LOW,Q} from './device.js';
 import {net,mb} from './net.js';
 import {Modes} from './modes.js';
 import {Vehicles} from './vehicles.js';
+import {Cars} from './cars.js';
 const $=i=>document.getElementById(i),cv=$('view'),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const LIMIT=25000,CEIL=5000,ROOT=40960;
 
@@ -14,7 +15,7 @@ const WX=[
  {name:'Clear sky',text:'Cloudless summer afternoon, light sea breeze',layer:[1400,2050,0,.016],haze:2.4e-5,cirrus:0,over:0,snow:0,wind:[-2.3,.8]},
  {name:'Sea mist',text:'Low mist drifting in from the sea, towers and hills stand clear',layer:[45,125,.55,.012],haze:6e-5,cirrus:.4,over:.05,snow:0,wind:[-1.2,.5]},
  {name:'Grey sky',text:'Low overcast, soft light',layer:[900,1700,.84,.011],haze:9e-5,cirrus:0,over:.85,snow:0,wind:[5,-2]}];
-const PLACES=[['Levante beach',1500,330,150,300,-9],['Poniente beach',-560,330,120,292,-7],['Old town',330,420,75,325,-10],['Intempo',-1420,-20,150,300,-2],['Gran Hotel Bali',-2330,900,140,318,-3],['Serra Gelada',3050,900,190,300,-10],['Benidorm Island',1500,4150,130,345,-9],['Terra Mítica',-2100,-2250,140,322,-14]];
+const PLACES=[['Levante beach',1500,330,150,300,-9],['Poniente beach',-560,330,120,292,-7],['Old town',330,420,75,325,-10],['Intempo',-1420,-20,150,300,-2],['Gran Hotel Bali',-2330,900,140,318,-3],['Serra Gelada',3050,900,190,300,-10],['Benidorm Island',470,4080,130,335,-9],['Terra Mítica',-2100,-2250,140,322,-14]];
 
 const R=new T.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 R.autoClear=false;R.outputColorSpace=T.LinearSRGBColorSpace;
@@ -112,14 +113,12 @@ const SHN=LOW?900:4000;let shX=1e9,shZ=0;function stepShades(){const p=cam.posit
     for(const[k,n]of[['aP',4],['aD',3],['aCol',3]])g.setAttribute(k,new T.InstancedBufferAttribute(new Float32Array(SHN*n).fill(1),n));shade=new T.Mesh(g,new T.ShaderMaterial({vertexShader:S.carVert,fragmentShader:S.shadeFrag,uniforms:{...U},side:T.DoubleSide}));shade.frustumCulled=false;scene.add(shade);}
   if(Math.hypot(p.x-shX,p.z-shZ)<20&&frame%90)return;shX=p.x;shZ=p.z;const A=shade.geometry.attributes,L=[],R_=LOW?450:1300;for(let i=0;i<n0;i++){const d=Math.hypot(shades[i*3]-p.x,shades[i*3+1]-p.z);if(d<R_)L.push([d,i]);}if(L.length>SHN)L.sort((a,b)=>a[0]-b[0]);let n=0;
   for(const[,i]of L){if(n>=SHN)break;const x=shades[i*3],z=shades[i*3+1],g=tiles.ground(x,z);if(g!==g)continue;const c=shades[i*3+2];A.aP.array.set([x,g-.03,z,1.35],n*4);A.aCol.array.set([c>>16&255,c>>8&255,c&255].map(v=>(v/255)**2.2),n*3);n++;}shade.geometry.instanceCount=n;A.aP.needsUpdate=A.aCol.needsUpdate=true;}
-const CARS=Q.cars;async function loadCars(){carData=await bytes('data/cars.bin').then(async b=>new Float32Array(await b.arrayBuffer())).catch(()=>new Float32Array(0));}
+const CARS=Q.cars;let fleet;async function loadCars(){carData=await bytes('data/cars.bin').then(async b=>new Float32Array(await b.arrayBuffer())).catch(()=>new Float32Array(0));fleet=new Cars({T,uniforms:U,kitGLSL:S.kitGLSL,LOW,groundAt,topAt,thing,cam,say,limit:LIMIT,sound:crash,wind:()=>[cur.wind[0],cur.wind[1]]});await fleet.load(bytes,'data/cars/',carData);}
 function buildCars(){const b=carGeo(),g=new T.InstancedBufferGeometry();for(const k in b.attributes)g.setAttribute(k,b.attributes[k]);g.setIndex(b.index);for(const[k,n]of[['aP',4],['aD',3],['aCol',3]]){const a=new T.InstancedBufferAttribute(new Float32Array(CARS*n),n);a.setUsage(T.DynamicDrawUsage);g.setAttribute(k,a);}
   g.instanceCount=0;cars=new T.Mesh(g,new T.ShaderMaterial({vertexShader:S.carVert,fragmentShader:S.carFrag,uniforms:{...U},side:T.DoubleSide}));cars.frustumCulled=false;scene.add(cars);}
-let carX=1e9,carZ=0;function stepCars(){const p=cam.position;if(Math.hypot(p.x-carX,p.z-carZ)<25)return;carX=p.x;carZ=p.z;const A=cars.geometry.attributes,P=A.aP.array,D=A.aD.array,C=A.aCol.array,L=[];
-  for(let i=0;i<carData.length;i+=8){const d=Math.hypot(carData[i]-p.x,carData[i+1]-p.z);if(d<900)L.push([d,i]);}if(L.length>CARS)L.sort((a,b)=>a[0]-b[0]);const n=Math.min(CARS,L.length);
-  for(let k=0;k<n;k++){const i=L[k][1],c=carData[i+7],h=Math.sin(i*12.9898)*43758.5453,f=h-Math.floor(h);P[k*4]=carData[i];P[k*4+1]=carData[i+2];P[k*4+2]=carData[i+1];P[k*4+3]=carData[i+3]+(f>.5?Math.PI:0);D[k*3]=carData[i+4];D[k*3+1]=carData[i+5];D[k*3+2]=carData[i+6];
-    const q=[c/65536&255,c/256&255,c&255].map(v=>(v/255)**2.2),l=(q[0]+q[1]+q[2])/3,m=clamp((l-.05)*.95,.012,.5)/Math.max(l,.004);for(let j=0;j<3;j++)C[k*3+j]=clamp((l+(q[j]-l)*(q[2]>q[0]?.12:1.5))*m,.006,.7);}
-  cars.geometry.instanceCount=n;for(const k of['aP','aD','aCol'])A[k].needsUpdate=true;}
+let carX=1e9,carZ=0,carL=[];function stepCars(){const p=cam.position;if(Math.hypot(p.x-carX,p.z-carZ)>25){carX=p.x;carZ=p.z;fleet.dirty=true;carL=[];for(let i=0;i<carData.length;i+=8){const d=Math.hypot(carData[i]-p.x,carData[i+1]-p.z);if(d<900&&carData[i+2]>-1e3)carL.push([d,i]);}if(carL.length>CARS)carL.sort((a,b)=>a[0]-b[0]);}
+  fleet.stage(near=>{const A=cars.geometry.attributes,P=A.aP.array,D=A.aD.array,C=A.aCol.array,M=fleet.look.models;let n=0;for(const[,i]of carL){if(n>=CARS)break;if(carData[i+2]<-1e3||near.has(i/8))continue;const m=M[fleet.type[i/8]],a=carData[i+3];P[n*4]=carData[i];P[n*4+1]=carData[i+2];P[n*4+2]=carData[i+1];P[n*4+3]=Math.atan2(-Math.cos(a),-Math.sin(a));D[n*3]=m.len;D[n*3+1]=m.half*2;D[n*3+2]=m.roof[0];C.set(m.paint[fleet.tint[i/8]],n*3);n++;}
+    cars.geometry.instanceCount=n;for(const k of['aP','aD','aCol']){A[k].clearUpdateRanges();A[k].addUpdateRange(0,n*A[k].itemSize);A[k].needsUpdate=true;}});}
 
 async function load(){
   const ix=await(await fetch('data/index.json')).json();cityKb=ix.kb?.b||{};lowMat=LOW&&!!ix.kb?.f['low_c_0.jpg'];
@@ -151,8 +150,8 @@ async function load(){
   downQ=quad(mat(S.fsVert,S.downFrag,{tA:v(null),uE:V2()}));upQ=quad(mat(S.fsVert,S.upFrag,{tA:v(null),tB:v(null),uE:V2()}));
   expQ=quad(mat(S.fsVert,S.expFrag,{tA:v(null),tP:v(null),uK:v(1)}));expo=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}));
   finalQ=quad(mat(S.fsVert,S.finalFrag,{tHist:v(null),tBloom:v(null),tExp:v(null),uTime:U.uTime,uGray:U.uOver}));
-  buildCars();vehicles=new Vehicles({T,uniforms:U,kitGLSL:S.kitGLSL,groundAt});scene.add(vehicles.object);vehicles.car(null);vehicles.glider(null);
-  modes=new Modes({tiles,trees,cam,groundAt,topAt,thing,carData:()=>carData,say,sfx:bump,wind:()=>[cur.wind[0],cur.wind[1]],sunny:()=>1-cur.over,limit:LIMIT});resize();ready=true;
+  buildCars();vehicles=new Vehicles({T,uniforms:U,kitGLSL:S.kitGLSL,groundAt});scene.add(vehicles.object);vehicles.glider(null);Object.assign(fleet.w,{frustum:fr,tiles,trees,details:vehicles.texture});fleet.build();fleet.crash=(c,dv)=>{if(mode==='drive'&&c===fleet.me){modes.jolt=Math.min(1,(modes.jolt||0)+dv*.06);if(dv>9)navigator.vibrate?.(Math.min(200,dv*8));}};scene.add(fleet.look.group);
+  modes=new Modes({tiles,trees,cam,groundAt,topAt,thing,cars:fleet,say,sfx:bump,wind:()=>[cur.wind[0],cur.wind[1]],sunny:()=>1-cur.over,limit:LIMIT});resize();ready=true;
   // fill the surroundings before letting anyone in
   for(let i=0;;i++){spot();stepCity(true);if(i>10&&tiles.idle&&!cityLeft())break;if(performance.now()-lt>30000)break;await new Promise(r=>setTimeout(r,16));}
   clearInterval(bar);$('load').hidden=true;
@@ -205,27 +204,35 @@ const look=(dx,dy,k=.0021)=>{lk.moved=true;yawT-=dx*k;pitchT=clamp(pitchT-dy*k,-
 // one object the vehicles can steer the view through
 const lk={moved:false,get yaw(){return yaw},set yaw(v){yaw=v},get pitch(){return pitch},set pitch(v){pitch=v},get yawT(){return yawT},set yawT(v){yawT=v},get pitchT(){return pitchT},set pitchT(v){pitchT=clamp(v,-1.4,1.3)}};
 let mode='fly',modes,vehicles;const MODES={glide:'Paramotor',drive:'Drive',walk:'Walk',fly:'Free flight'},joy={x:0,y:0},AX={KeyW:()=>joy.y,KeyS:()=>-joy.y,KeyD:()=>joy.x,KeyA:()=>-joy.x},key=c=>{if(keys.has(c))return 1;const v=AX[c]?.()||0;return v>.12?Math.min(1,(v-.12)/.8):0;};
-const HELP={fly:'W/S speed, Space/C up and down, Shift faster',walk:'WASD walk, Shift run, Space jump, C crouch',drive:'W go, S brake and reverse, A/D steer, Space handbrake, C view',glide:'W climb, S descend, let go to hold height, A/D turn, Space brake to land, Shift faster, C view'};
+const HELP={fly:'W/S speed, Space/C up and down, Shift faster',walk:'WASD walk, Shift run, Space jump, C crouch, E get into a car',drive:'W go, S brake and reverse, A/D steer, Space handbrake, E get out, R back on the wheels, C view',glide:'W climb, S descend, let go to hold height, A/D turn, Space brake to land, Shift faster, C view'};
 const TOUCH={fly:'Stick: speed and sideways. Drag to look.',walk:'Stick: walk. Drag to look.',drive:'Stick: up to go, down to brake, sideways to steer.',glide:'Stick: up to climb, down to descend, let go to hold height, sideways to turn.'};
 const KEYS={glide:[['W','climb'],['S','descend'],['A D','turn, hold for a spiral'],['Space','brake to land'],['Shift','faster'],['C','pilot view']],
-  drive:[['W','accelerate'],['S','brake, reverse'],['A D','steer'],['Space','handbrake'],['C','driver view']],
-  walk:[['W A S D','walk'],['Shift','run'],['Space','jump'],['C','crouch']],
+  drive:[['W','accelerate'],['S','brake, reverse'],['A D','steer'],['Space','handbrake'],['E','get out'],['R','back on the wheels'],['N','another car'],['C','driver view']],
+  walk:[['W A S D','walk'],['Shift','run'],['Space','jump'],['C','crouch'],['E','get into a car']],
   fly:[['W S','faster, slower'],['A D','sideways'],['Space C','up, down'],['Shift','boost'],['Scroll','top speed']]},MKEY={glide:'P',drive:'V',walk:'F',fly:'F'};
 function hints(m){const rows=[...KEYS[m],['Mouse','look'],...['glide','drive','walk','fly'].filter(k=>k!==m&&!(k==='fly'&&m!=='walk')).map(k=>[m==='walk'&&k==='walk'?'':MKEY[k],MODES[k].toLowerCase()]),['H','hide display']];
   $('hints').replaceChildren(...rows.flatMap(([k,t])=>{const a=document.createElement('dt'),b=document.createElement('dd');for(const x of k.split(' ')){const q=document.createElement('kbd');q.textContent=x;a.append(q);}b.textContent=t;return[a,b];}));}
-function setMode(m){if(!ready||m===mode&&m!=='drive')return;const was=mode,h=mode==='drive'?modes.c.yaw:mode==='glide'?modes.g.yaw:yaw;
-  if(m==='drive'&&!modes.enterCar(h)){say('No street close by');return;}
-  if(mode==='walk')setWalk(false);if(mode==='drive'||mode==='glide'){const p=cam.position;if(mode==='drive')p.set(modes.c.x+1.6*Math.cos(h),modes.c.y+1.7,modes.c.z-1.6*Math.sin(h));else p.set(modes.g.x,modes.g.y+1.7,modes.g.z);vehicles.car(null);vehicles.glider(null);vel.set(0,0,0);side.set(0,0,0);vf=0;}
-  if(m==='glide')modes.enterGlider(h);mode=m;obNew=true;OB.uBoxA.value.set(0,0,0);OB.uBoxB.value.set(0,0,0);modes.py=undefined;modes.len=undefined;modes.idle=9;if(m==='walk')setWalk(true);if(m==='drive'||m==='glide'){vel.set(0,0,0);yawT=yaw=m==='drive'?modes.c.yaw:modes.g.yaw;pitchT=pitch=-.12;resetH=1;}
-  if(m==='fly'&&was!=='fly')cam.position.y+=m==='fly'?2:0;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));pads(m);hints(m);say(m==='glide'&&!modes.g.air?LOW?'Push the stick up to run and take off':'Hold W to run and take off':MODES[m]);noteT=5;$('help').textContent=LOW?TOUCH[m]:HELP[m];}
+// next to a car on foot: get in.  in a car: get out on the free side
+function door(){if(mode==='walk'){const c=fleet.nearest(foot.x,foot.y,foot.z,2.2);if(c)setMode('drive',c.car||fleet.take(c.id));else say('No car within reach');return;}
+  if(Math.hypot(...fleet.me.v)>9){say('Slow down to get out');return;}setMode('walk');}
+function over(){const c=fleet.me;if(c.up>.9)say('Already on its wheels');else if(Math.hypot(...c.v)<4){c.flip=1.4;c.from=null;c.awake=true;}else say('Wait until it stops');}
+// where a driver ends up: beside the door, or wherever there is room
+function beside(c){const s=Math.sin(c.yaw),k=Math.cos(c.yaw),m=c.m;for(const[r,f]of[[-m.half-.75,-.1],[m.half+.75,-.1],[0,m.rear+.8],[0,m.front-.8],[-m.half-1.6,0],[m.half+1.6,0]]){const x=c.p[0]+k*r+s*f,z=c.p[2]-s*r+k*f,g=groundAt(x,z),t=topAt(x,z);if((thing.cls===5||thing.cls===9)&&t>c.y+1.2&&thing.cls===5)continue;if(fleet.solid(x,z,Math.max(g,c.y),.3))continue;const y=Math.max(thing.cls===4?g:t<c.y+1.2?t:g,Math.min(c.y,c.p[1]));return[x,Math.max(y,g),z];}return[c.p[0],c.p[1]+1.2,c.p[2]];}
+function setMode(m,car){if(!ready||m===mode&&m!=='drive')return;const was=mode,old=mode==='drive'?fleet.me:null,h=old?old.yaw:mode==='glide'?modes.g.yaw:yaw;
+  if(m==='drive'&&!car&&mode==='walk'){const c=fleet.nearest(foot.x,foot.y,foot.z,2.2);if(c)car=c.car||fleet.take(c.id);}
+  if(m==='drive'&&!modes.enterCar(h,car)){say('No ground to drive on here');return;}if(old){old.ctl=null;old.still=0;if(m!=='drive')fleet.me=null;fleet.inside=false;}
+  if(mode==='walk')setWalk(false);if(mode==='drive'||mode==='glide'){const p=cam.position;if(old){const b=beside(old);p.set(b[0],b[1]+1.7,b[2]);}else p.set(modes.g.x,modes.g.y+1.7,modes.g.z);vehicles.glider(null);vel.set(0,0,0);side.set(0,0,0);vf=0;}
+  if(m==='glide')modes.enterGlider(h);mode=m;obNew=true;OB.uBoxA.value.set(0,0,0);OB.uBoxB.value.set(0,0,0);modes.py=undefined;modes.len=undefined;modes.idle=9;if(m==='walk')setWalk(true);if(m==='drive'||m==='glide'){vel.set(0,0,0);yawT=yaw=m==='drive'?fleet.me.yaw:modes.g.yaw;pitchT=pitch=-.12;resetH=1;}
+  if(m==='fly'&&was!=='fly')cam.position.y+=m==='fly'?2:0;[...$('modes').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));pads(m);hints(m);say(m==='glide'&&!modes.g.air?LOW?'Push the stick up to run and take off':'Hold W to run and take off':m==='drive'?fleet.me.m.name:MODES[m]);noteT=5;$('help').textContent=LOW?TOUCH[m]:HELP[m];}
 for(const m in MODES){const b=document.createElement('button');b.textContent=MODES[m];b.dataset.m=m;b.setAttribute('aria-pressed',false);b.onclick=()=>{setMode(m);cv.focus();};$('modes').append(b);}$('help').textContent=LOW?TOUCH.fly:HELP.fly;if(LOW)document.body.classList.add('touch');
 const OB={uObjInv:{value:new T.Matrix4()},uObjPrev:{value:new T.Matrix4()},uBoxA:{value:new T.Vector3()},uBoxB:{value:new T.Vector3()}},obCur=new T.Matrix4(),obM=new T.Matrix4(),obE=new T.Euler();let obNew=true;
 function track(s,car){OB.uObjPrev.value.copy(obCur);const h=car?0:vehicles.eye.pivot,b=s.bodyBank||0;obCur.makeRotationY(s.yaw).setPosition(s.x,s.y,s.z);
-  if(car)obCur.multiply(obM.makeRotationFromEuler(obE.set(s.pitch,0,-s.roll,'YXZ')));else obCur.multiply(obM.makeTranslation(0,h,0)).multiply(obM.makeRotationZ(-(b+s.bank)/2)).multiply(obM.makeTranslation(0,-h,0));
-  if(obNew){OB.uObjPrev.value.copy(obCur);obNew=false;}OB.uObjInv.value.copy(obCur).invert();if(car){OB.uBoxA.value.set(-1.15,.06,-2.45);OB.uBoxB.value.set(1.15,1.75,2.45);}else{OB.uBoxA.value.set(-6,s.airborne?-.4:.08,-3.2);OB.uBoxB.value.set(6,9.6,3.2);}}
-function ride(dt){let s,o;const c=modes.c,g=modes.g;if(mode==='drive'){s=modes.drive(dt,key);vehicles.car(s);vel.set(-Math.sin(c.yaw)*c.v,c.vy,-Math.cos(c.yaw)*c.v);o={car:true,v:c.v,eye:vehicles.eye.car};}
+  if(car){const R=car.R,o=[.5*R[1],.5*R[4],.5*R[7]];obCur.set(R[0],R[1],R[2],car.p[0]-o[0],R[3],R[4],R[5],car.p[1]-o[1],R[6],R[7],R[8],car.p[2]-o[2],0,0,0,1);}else obCur.multiply(obM.makeTranslation(0,h,0)).multiply(obM.makeRotationZ(-(b+s.bank)/2)).multiply(obM.makeTranslation(0,-h,0));
+  if(obNew){OB.uObjPrev.value.copy(obCur);obNew=false;}OB.uObjInv.value.copy(obCur).invert();if(car){const m=car.m;OB.uBoxA.value.set(-m.half-.22,.06,m.front-.12);OB.uBoxB.value.set(m.half+.22,m.roof[0]+.12,m.rear+.12);}else{OB.uBoxA.value.set(-6,s.airborne?-.4:.08,-3.2);OB.uBoxB.value.set(6,9.6,3.2);}}
+function ride(dt){let s,o;const g=modes.g;if(mode==='drive'){const c=fleet.me;modes.drive(dt,key);fleet.step(dt);s=modes.pose();fleet.inside=s.firstPerson;vel.set(...c.v);o={car:true,v:c.speed,eye:c.m.eye};
+    if(c.wet>.6&&c.drown>.7&&c.drown<9){c.drown=9;say('The car is sinking');setMode('walk');return;}if(c.up<.3&&Math.hypot(...c.v)<1&&noteT<=0)say(LOW?'On the roof: Turn over, or get out':'On the roof: R turns it over, E gets out');}
   else{s=modes.glide(dt,key);vehicles.glider(s);vel.set(modes.vx||0,g.air?g.vs:0,modes.vz||0);o={car:false,v:g.air?9:g.v,eye:vehicles.eye.glider,pivot:vehicles.eye.pivot};}
-  track(s,mode==='drive');edge=Math.max(Math.abs(s.x),Math.abs(s.z))>=LIMIT?1:0;modes.camera(dt,s,o,lk);engine();}
+  track(s,s.car);edge=Math.max(Math.abs(s.x),Math.abs(s.z))>=LIMIT?1:0;modes.camera(dt,s,o,lk);engine();}
 let drag=null;const locked=()=>document.pointerLockElement===cv;
 cv.addEventListener('pointerdown',e=>{if(!flying)return;cv.focus();if(e.pointerType==='mouse'&&!locked()){try{cv.requestPointerLock()?.catch?.(()=>{});}catch{}}
   if(drag===null){drag=e.pointerId;cv._x=e.clientX;cv._y=e.clientY;try{cv.setPointerCapture(e.pointerId);}catch{}}});
@@ -235,15 +242,15 @@ for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerI
 {const st=$('stick'),kn=st.firstElementChild;let id=null;const mv=e=>{const b=st.getBoundingClientRect(),R=b.width/2;let x=(e.clientX-b.left-R)/(R*.72),y=(e.clientY-b.top-R)/(R*.72);const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;joy.x=x;joy.y=-y;kn.style.transform=`translate(${x*R*.55}px,${y*R*.55}px)`;},
   up=e=>{if(e.pointerId!==id)return;id=null;joy.x=joy.y=0;kn.style.transform='';};
  st.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;st.setPointerCapture(id);mv(e);e.preventDefault();});st.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);});for(const n of['pointerup','pointercancel','lostpointercapture'])st.addEventListener(n,up);}
-const PADS={fly:[['Up','Space'],['Down','KeyC'],['Fast','ShiftLeft',1]],walk:[['Jump','Space'],['Run','ShiftLeft',1]],drive:[['Brake','Space'],['View','view']],glide:[['Flare','Space'],['View','view'],['Speed bar','ShiftLeft',1]]};
+const PADS={fly:[['Up','Space'],['Down','KeyC'],['Fast','ShiftLeft',1]],walk:[['Jump','Space'],['Get in','door'],['Run','ShiftLeft',1]],drive:[['Brake','Space'],['Get out','door'],['View','view'],['Turn over','over']],glide:[['Flare','Space'],['View','view'],['Speed bar','ShiftLeft',1]]};
 function pads(m){for(const c of['Space','KeyC','ShiftLeft'])keys.delete(c);$('pads').replaceChildren(...PADS[m].map(([t,c,hold])=>{const b=document.createElement('button');b.textContent=t;const off=()=>{if(!hold)keys.delete(c);};
-   b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(c==='view'){modes.first=!modes.first;resetH=1;}else if(hold&&keys.has(c)){keys.delete(c);b.classList.remove('on');}else{keys.add(c);if(hold)b.classList.add('on');}});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,off);return b;}));}
+   b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(c==='view'){modes.first=!modes.first;resetH=1;}else if(c==='door')door();else if(c==='over')over();else if(hold&&keys.has(c)){keys.delete(c);b.classList.remove('on');}else{keys.add(c);if(hold)b.classList.add('on');}});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,off);return b;}));}
 $('menu').onclick=()=>{const o=document.body.classList.toggle('open');$('menu').setAttribute('aria-expanded',o);$('menu').textContent=o?'Close':'Menu';};
 $('hud').addEventListener('contextmenu',e=>e.preventDefault());pads('fly');
 addEventListener('wheel',e=>{if(flying){speed=clamp(speed*Math.exp(-e.deltaY*.0012),3,600);}},{passive:true});
 addEventListener('keydown',e=>{if(!flying||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code==='Space'&&e.target.tagName==='BUTTON')return;keys.add(e.code);
   if(/^(Space|Arrow)/.test(e.code))e.preventDefault();if(e.repeat)return;
-  const d=+e.code.replace('Digit','');if(d>=1&&d<=4)setWx(d-1);if(e.code==='KeyH')$('hud').hidden=!$('hud').hidden;if(e.code==='KeyM')sound();if(e.code==='KeyG')setQ(qi+1);if(e.code==='KeyF')setMode(mode==='walk'?'fly':'walk');if(e.code==='KeyV')setMode(mode==='drive'?'walk':'drive');if(e.code==='KeyP')setMode(mode==='glide'?'fly':'glide');if(e.code==='KeyC'&&(mode==='drive'||mode==='glide')){modes.first=!modes.first;resetH=1;}});
+  const d=+e.code.replace('Digit','');if(d>=1&&d<=4)setWx(d-1);if(e.code==='KeyH')$('hud').hidden=!$('hud').hidden;if(e.code==='KeyM')sound();if(e.code==='KeyG')setQ(qi+1);if(e.code==='KeyF')setMode(mode==='walk'?'fly':'walk');if(e.code==='KeyV')setMode(mode==='drive'?'walk':'drive');if(e.code==='KeyP')setMode(mode==='glide'?'fly':'glide');if(e.code==='KeyE'&&(mode==='drive'||mode==='walk'))door();if(e.code==='KeyR'&&mode==='drive')over();if(e.code==='KeyN'&&mode==='drive')setMode('drive');if(e.code==='KeyC'&&(mode==='drive'||mode==='glide')){modes.first=!modes.first;resetH=1;}});
 addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>{keys.clear();joy.x=joy.y=0;});
 function fly(dt){const k=key,s=1-Math.exp(-dt*14);yaw+=(yawT-yaw)*s;pitch+=(pitchT-pitch)*s;
   yawT+=(k('ArrowLeft')-k('ArrowRight'))*dt*1.1;pitchT=clamp(pitchT+(k('ArrowUp')-k('ArrowDown'))*dt*.8,-1.5,1.5);
@@ -275,8 +282,7 @@ function setWalk(on){if(on===walking)return;walking=on;
 const inWater=(x,z)=>tiles.thing(x,z,thing).cls===4;
 // houses are solid: true if a walker with feet at height y cannot stand at x,z
 const wall=(x,z,y)=>{for(let k=0;k<8;k++){const a=k*Math.PI/4,t=topAt(x+Math.cos(a)*GIRTH,z+Math.sin(a)*GIRTH);if(thing.cls===5&&t>y+STEP)return true;}
-  for(const i of nearCars()){const dx=x-carData[i],dz=z-carData[i+1];if(dx*dx+dz*dz>16||y>carData[i+2]+carData[i+6]-.1)continue;const a=carData[i+3],u=dx*Math.cos(a)+dz*Math.sin(a),v=dz*Math.cos(a)-dx*Math.sin(a);if(Math.abs(u)<carData[i+4]/2+.25&&Math.abs(v)<carData[i+5]/2+.25)return true;}return false;};
-let ncX=1e9,ncZ=0,nc=[];function nearCars(){if(Math.hypot(foot.x-ncX,foot.z-ncZ)>8){ncX=foot.x;ncZ=foot.z;nc=[];for(let i=0;i<carData.length;i+=8)if(Math.abs(carData[i]-ncX)<20&&Math.abs(carData[i+1]-ncZ)<20)nc.push(i);}return nc;}
+  return fleet.solid(x,z,y,.25);};
 function walk(dt){const k=key,s=1-Math.exp(-dt*18);yaw+=(yawT-yaw)*s;pitch+=(pitchT-pitch)*s;
   yawT+=(k('ArrowLeft')-k('ArrowRight'))*dt*1.6;pitchT=clamp(pitchT+(k('ArrowUp')-k('ArrowDown'))*dt*1.1,-1.5,1.5);
   let f=clamp(k('KeyW')-k('KeyS'),-1,1),r=k('KeyD')-k('KeyA');const l=Math.max(1,Math.hypot(f,r)),low=k('KeyC'),run=k('ShiftLeft')||k('ShiftRight');f/=l;r/=l;
@@ -299,8 +305,12 @@ function walk(dt){const k=key,s=1-Math.exp(-dt*18);yaw+=(yawT-yaw)*s;pitch+=(pit
 // engine note: pitch follows revs, only when sound is on
 let en;function engine(){if(!ac||ac.state!=='running'||(mode!=='drive'&&mode!=='glide')){if(en)en.g.gain.value*=.85;return;}
   if(!en){const g=ac.createGain(),f=ac.createBiquadFilter(),a=ac.createOscillator(),b=ac.createOscillator();a.type='sawtooth';b.type='square';f.type='lowpass';g.gain.value=0;a.connect(f);b.connect(f);f.connect(g).connect(ac.destination);a.start();b.start();en={g,f,a,b};}
-  const t=ac.currentTime+.08,c=modes.c,G=modes.g,v=Math.abs(c.v),gear=[0,8,16,25,35,99].findIndex(x=>v<x),q=mode==='drive'?.25+.75*(v-[0,0,8,16,25,35][gear])/([0,8,8,9,10,18][gear]||8)*.8+c.thr*.1:G.thr,h=mode==='drive'?34+70*q:38+88*q,l=mode==='drive'?.02+.035*c.thr:G.thr>.02||G.air?.02+.06*G.thr:0;
+  const t=ac.currentTime+.08,c=fleet.me||{speed:0,thr:0,engine:0},G=modes.g,v=Math.abs(c.speed),gear=[0,8,16,25,35,99].findIndex(x=>v<x),q=mode==='drive'?.25+.75*(v-[0,0,8,16,25,35][gear])/([0,8,8,9,10,18][gear]||8)*.8+c.thr*.1:G.thr,h=mode==='drive'?34+70*q:38+88*q,l=mode==='drive'?c.engine>0&&!(c.drown>=1)?.02+.035*c.thr:0:G.thr>.02||G.air?.02+.06*G.thr:0;
   en.a.frequency.linearRampToValueAtTime(h,t);en.b.frequency.linearRampToValueAtTime(h*1.503,t);en.f.frequency.linearRampToValueAtTime(260+900*q,t);en.g.gain.linearRampToValueAtTime(l,t);}
+// a blow: dull thump, tearing metal and ringing panels; scrape and glass are variants
+function crash(a,scrape,glass){if(!ac||ac.state!=='running'||!noiseBuf)return;const t=ac.currentTime,hit=(type,f,q,g,d,at=0)=>{const s=ac.createBufferSource(),b=ac.createBiquadFilter(),k=ac.createGain();s.buffer=noiseBuf;b.type=type;b.frequency.value=f*(.85+Math.random()*.3);b.Q.value=q;k.gain.setValueAtTime(.0001,t+at);k.gain.linearRampToValueAtTime(g,t+at+.006);k.gain.exponentialRampToValueAtTime(.0008,t+at+d);s.connect(b).connect(k).connect(ac.destination);s.start(t+at,Math.random()*.4,d+.05);};
+  if(glass){for(let i=0;i<5;i++)hit('bandpass',4200+i*900,9,.25*a,.12+.1*Math.random(),i*.035);return;}if(scrape){hit('bandpass',1900,1.4,.5*a,.4);return;}
+  hit('lowpass',170,.8,1.5*a,.35);hit('bandpass',620,1.6,1.0*a,.3);if(a>.3){hit('bandpass',1500,2.2,.7*a,.45,.02);for(let i=0;i<4;i++)hit('bandpass',900+i*640,14,.5*a,.5,.03+i*.05);}}
 function bump(_,a){if(!ac||ac.state!=='running')return;const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime;s.buffer=noiseBuf;b.type='lowpass';b.frequency.value=240;g.gain.setValueAtTime(a,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);s.connect(b).connect(g).connect(ac.destination);s.start(t,0,.35);}
 function step(a){if(!ac||ac.state!=='running'||!noiseBuf)return;const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain(),t=ac.currentTime,ice=[1,5,7,9].includes(tiles.thing(foot.x,foot.z,thing).cls);
   s.buffer=noiseBuf;b.type='bandpass';b.frequency.value=(ice?2600:1100)*(.85+Math.random()*.3);b.Q.value=.8;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*.5,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+(ice?.2:.14));
@@ -360,7 +370,7 @@ function draw(){cam.updateMatrixWorld();const c=cam.position,g=groundAt(c.x,c.z)
   const f=u(finalQ);f.tHist.value=hist[hi].texture;f.tBloom.value=src.texture;f.tExp.value=expo[ei].texture;pass(finalQ,null);
   return n;}
 function tick(t){requestAnimationFrame(tick);if(!ready)return;const raw=(t-last)/1000,dt=Math.min(.05,raw);last=t;time+=dt;U.uTime.value=time;
-  if(flying)mode==='walk'?walk(dt):mode==='fly'?fly(dt):ride(dt);else{const a=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Math.sin(time*.05)*.12;cam.rotation.set(pitch,yaw+a,0);}
+  if(flying){mode==='walk'?walk(dt):mode==='fly'?fly(dt):ride(dt);if(mode!=='drive')fleet.step(dt);if(mode==='walk'&&frame%12===0&&noteT<.4){const c=fleet.nearest(foot.x,foot.y,foot.z,1.8);if(c){note=(LOW?'Get in: ':'E: get into the ')+c.m.name;noteT=.45;}}}else{const a=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Math.sin(time*.05)*.12;cam.rotation.set(pitch,yaw+a,0);}
   if(en&&mode!=='drive'&&mode!=='glide')engine();
   noteT-=dt;settleIn(dt);stepWx(dt);draw();if(flying&&frame%4===0&&!$('hud').hidden)hud();
   if(gain){const v=vel.length();gain.gain.value=clamp(.05+v/600+Math.hypot(...cur.wind)*.012,0,.6)*(.85+.15*Math.sin(time*.7));filt.frequency.value=Math.min(1400,220+v*3);}
@@ -369,5 +379,5 @@ let noAdapt=false;
 $('start').onclick=()=>{$('intro').hidden=true;$('hud').hidden=false;flying=true;cv.focus();if(arrive)arrive.glide=true;else setMode('glide');if(matchMedia('(pointer:fine)').matches)try{cv.requestPointerLock()?.catch?.(()=>{});}catch{}
   if(LOW)try{document.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch?.(()=>{});}catch{}};
 $('gfx').onclick=()=>{setQ(qi+1);cv.focus();};setQ(0);place(PLACES[0][1],PLACES[0][2],250,PLACES[0][4],PLACES[0][5]);setWx(0,true);
-window.world={cam,look(y,p){yaw=yawT=y;pitch=pitchT=p;},place,setWx,draw,groundAt,get ready(){return ready},get scale(){return scale},set adapt(v){noAdapt=!v},setQ,setWalk,setMode,get mode(){return mode},modes:()=>modes,vehicles:()=>vehicles,topAt,foot,visit,get tiles(){return tiles},get trees(){return trees},city,get arrive(){return arrive},get walk(){return{walking,grounded,swim,eye,lift}},expo:()=>{const b=new Uint16Array(4);R.readRenderTargetPixels(expo[ei],0,0,1,1,b);return [...b].map(T.DataUtils.fromHalfFloat);},U,WX,R,finish(){wt=1;cur=structuredClone(to);}};
+window.world={cam,look(y,p){yaw=yawT=y;pitch=pitchT=p;},place,setWx,draw,groundAt,get ready(){return ready},get scale(){return scale},set adapt(v){noAdapt=!v},setQ,setWalk,setMode,get mode(){return mode},modes:()=>modes,vehicles:()=>vehicles,get fleet(){return fleet},door,over,tickNow(dt,n=1){for(let i=0;i<n;i++)mode==='drive'?ride(dt):fleet.step(dt);},topAt,foot,visit,get tiles(){return tiles},get trees(){return trees},city,get arrive(){return arrive},get walk(){return{walking,grounded,swim,eye,lift}},expo:()=>{const b=new Uint16Array(4);R.readRenderTargetPixels(expo[ei],0,0,1,1,b);return [...b].map(T.DataUtils.fromHalfFloat);},U,WX,R,finish(){wt=1;cur=structuredClone(to);}};
 load().then(()=>{arrive={h:PLACES[0][3]};requestAnimationFrame(tick);}).catch(e=>{console.error(e);$('start').textContent='Could not load the city. Reload the page to try again.';});
